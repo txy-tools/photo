@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>室內照調亮、轉正、清雜物</title>
+<style>
+:root{--bg:#f4f5f3;--panel:#fff;--ink:#1d2421;--soft:#57615c;--line:#cdd4cf;--main:#1f5b46;--sun:#ffc93c;--stage:#262b29}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 16px 48px}
+h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.2}
+p{margin:0}
+.sub{color:var(--soft);margin:6px 0 20px}
+button,input{font:inherit;color:inherit}
+button{min-height:46px;padding:8px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;font-weight:700}
+button:hover{border-color:var(--main)}
+button:disabled{opacity:.5;cursor:default}
+button.go{background:var(--main);border-color:var(--main);color:#fff}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#drop{display:grid;place-items:center;gap:14px;text-align:center;padding:clamp(48px,11vw,120px) 20px;border:3px dashed var(--main);border-radius:18px;background:var(--panel)}
+#drop b{font-size:24px}
+#drop.small{display:flex;flex-wrap:wrap;justify-content:center;padding:14px;border-width:2px}
+#drop.small b{font-size:17px}
+#drop.small .sub{display:none}
+#drop label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+#drop label input{width:20px;height:20px;accent-color:var(--main)}
+body.over #drop{background:#fff3cc;border-color:#b07d00}
+#drop .sub{margin:0}
+#msg{margin:14px 0 0;padding:12px 16px;border-radius:10px;background:#fff3cc;white-space:pre-line}
+#work{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;margin-top:18px;align-items:start}
+.stage{background:var(--stage);border-radius:14px;display:grid;place-items:center;padding:12px;min-height:280px}
+#cmp{position:relative;line-height:0;--x:50%}
+#cmp canvas{display:block;max-width:100%;max-height:68vh;width:auto;height:auto}
+#after{position:absolute;inset:0;width:100%!important;height:100%!important;clip-path:inset(0 0 0 var(--x))}
+#cmp i{position:absolute;top:0;bottom:0;left:var(--x);width:4px;margin-left:-2px;background:#fff;pointer-events:none}
+#cmp i::after{content:"↔";position:absolute;top:50%;left:50%;translate:-50% -50%;width:44px;height:44px;border-radius:50%;background:#fff;color:#1d2421;font:700 22px/44px sans-serif;text-align:center}
+#cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+#cmp:has(input:focus-visible){outline:3px solid var(--sun)}
+#cmp span{position:absolute;bottom:10px;padding:4px 10px;border-radius:6px;background:#000a;color:#fff;font-size:15px;line-height:1.4;pointer-events:none}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}
+.side label{display:grid;grid-template-columns:1fr auto;font-weight:700}
+.side input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--main)}
+.side small{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--soft);font-size:14px;font-weight:400}
+.side button{width:100%}
+#info{font-size:15px;color:var(--soft);overflow-wrap:anywhere}
+.side hr{width:100%;border:0;border-top:1px solid var(--line);margin:0}
+#list{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.th{position:relative}
+.th>button:first-child{padding:0;width:124px;height:93px;overflow:hidden;border:3px solid transparent;background:var(--stage)}
+.th>button[aria-pressed=true]{border-color:var(--main)}
+.th canvas{display:block;width:100%;height:100%;object-fit:cover}
+.th .x{position:absolute;top:4px;right:4px;min-height:0;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:#000b;color:#fff;line-height:1}
+#ink{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:.55;touch-action:none;cursor:crosshair}
+.erasing #cmp{--x:0%!important}.erasing #cmp i,.erasing #cmp span,.erasing #split,.erasing #normal{display:none}
+#normal,#eraser{display:grid;gap:14px}
+@media(max-width:820px){#work{grid-template-columns:minmax(0,1fr)}#cmp canvas{max-height:56vh}}
+</style>
+</head>
+<body>
+<main>
+<h1>室內照調亮、轉正、清雜物</h1>
+<p class="sub">照片丟進來就自動調光、校色，格局和東西都不動。要轉正或清雜物再自己開。照片只在你自己的電腦或手機裡處理，不會上傳，原檔也不會被改到。</p>
+
+<div id="drop">
+  <b>把照片拖到這裡</b>
+  <button class="go" id="pick">選照片</button>
+  <label><input type="checkbox" id="auto"> 放照片時自動轉正（會旋轉並裁掉一點邊）</label>
+  <p class="sub">可以一次放很多張，也可以直接按 Ctrl+V 貼上</p>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+</div>
+<p id="msg" role="status" hidden></p>
+
+<div id="work" hidden>
+  <div>
+    <div class="stage"><div id="cmp">
+      <canvas id="before"></canvas><canvas id="after"></canvas><i></i>
+      <span style="left:10px">原本</span><span style="right:10px">修好</span>
+      <input type="range" id="split" min="0" max="100" step="0.5" value="50" aria-label="左右拖，比較修之前和修之後">
+      <canvas id="ink" hidden></canvas>
+    </div></div>
+    <div id="list"></div>
+  </div>
+  <div class="side">
+    <p id="info"></p>
+    <div id="eraser" hidden>
+      <p><b>把雜物整個塗滿</b>，影子也塗，放開就會自動不見。要塗到超出邊緣一點點，沒塗到的地方會留下來。</p>
+      <label>筆刷大小<output id="os"></output><input type="range" id="s" min="1" max="15" step="0.5" value="5"></label>
+      <button class="go" id="wipe">現在就清除</button>
+      <button id="unink">重塗</button>
+      <button id="undo">上一步（把清掉的東西還原）</button>
+      <button id="done">完成，回到調整</button>
+    </div>
+    <div id="normal">
+    <button class="go" id="erase">清除雜物</button>
+    <label>亮度<output id="ob"></output><input type="range" id="b" min="-50" max="50"><small><span>暗一點</span><span>亮一點</span></small></label>
+    <label>色溫<output id="ot"></output><input type="range" id="t" min="-50" max="50"><small><span>偏白</span><span>偏黃</span></small></label>
+    <label>鮮明<output id="ov"></output><input type="range" id="v" min="-50" max="50"><small><span>柔和</span><span>鮮明</span></small></label>
+    <label>轉正<output id="or"></output><input type="range" id="r" min="-10" max="10" step="0.1"><small><span>逆時針</span><span>順時針</span></small></label>
+    <button id="reset">回到自動修的樣子</button>
+    <button id="same">亮度、色溫、鮮明套用到全部</button>
+    <hr>
+    <button class="go" id="one">下載這張</button>
+    <button class="go" id="all">全部下載</button>
+    <button id="clear">全部清掉，換下一批</button>
+    </div>
+  </div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id), clamp=(x,a,b)=>x<a?a:x>b?b:x;
+
+/* ---------- 修圖核心 ---------- */
+// 平均模糊（用累加，半徑多大都一樣快）
+function box(src,w,h,r){
+  const tmp=new Float32Array(w*h), out=new Float32Array(w*h);
+  for(let y=0;y<h;y++){let s=0,n=0,o=y*w;
+    for(let x=0;x<Math.min(r,w);x++){s+=src[o+x];n++}
+    for(let x=0;x<w;x++){if(x+r<w){s+=src[o+x+r];n++}if(x-r-1>=0){s-=src[o+x-r-1];n--}tmp[o+x]=s/n}}
+  for(let x=0;x<w;x++){let s=0,n=0;
+    for(let y=0;y<Math.min(r,h);y++){s+=tmp[y*w+x];n++}
+    for(let y=0;y<h;y++){if(y+r<h){s+=tmp[(y+r)*w+x];n++}if(y-r-1>=0){s-=tmp[(y-r-1)*w+x];n--}out[y*w+x]=s/n}}
+  return out;
+}
+const pct=(arr,p)=>{const s=Float32Array.from(arr).sort();return s[Math.floor((s.length-1)*p)]};
+
+// 看小圖決定要怎麼修：光線分布、要亮多少、偏什麼色。小圖跟大圖共用同一組結果，所以預覽＝下載
+function analyse(img){
+  const k=Math.min(1,420/Math.max(img.width,img.height)), w=Math.max(2,Math.round(img.width*k)), h=Math.max(2,Math.round(img.height*k));
+  const c=new OffscreenCanvas(w,h), x=c.getContext('2d',{willReadFrequently:true});
+  x.imageSmoothingQuality='high'; x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data, n=w*h, I=new Float32Array(n), II=new Float32Array(n), dr=new Float32Array(n), db=new Float32Array(n);
+  let R=0,G=0,B=0,W=0;
+  for(let i=0,j=0;i<n;i++,j+=4){
+    const r=d[j]/255,g=d[j+1]/255,b=d[j+2]/255,l=.299*r+.587*g+.114*b;
+    I[i]=l; II[i]=l*l; dr[i]=r-l; db[i]=b-l;
+  }
+  // 導向濾波：分出「光線」和「細節」，邊緣不會出現光暈
+  const rad=Math.max(4,Math.round(Math.max(w,h)*.045)), mI=box(I,w,h,rad), mII=box(II,w,h,rad), a=new Float32Array(n), b=new Float32Array(n);
+  for(let i=0;i<n;i++){const v=mII[i]-mI[i]*mI[i]; a[i]=v/(v+.008); b[i]=mI[i]*(1-a[i])}
+  const A=box(a,w,h,rad), Bb=box(b,w,h,rad), base=new Float32Array(n);
+  for(let i=0;i<n;i++)base[i]=clamp(A[i]*I[i]+Bb[i],0,1);
+  const med=clamp(pct(base,.5),.03,.97);
+  // 牆面亮度：拿「偏亮但不是窗戶」的地方當白牆，修完要變成乾淨的白
+  const wall=clamp(pct(base,.72),Math.max(.47,med*1.04),.93);
+  const gamma=clamp(Math.log(.72/.92)/Math.log(med/wall),.5,.8);
+  // 只拿牆壁、天花板這種接近白灰的地方判斷偏色，木地板不算；
+  // 比室內亮很多的地方是窗戶、燈，不拿來判斷偏色，免得窗外藍光把室內校歪
+  const top=Math.min(.97,med+.32);
+  for(let i=0,j=0;i<n;i++,j+=4){const r=d[j]/255,g=d[j+1]/255,b=d[j+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+    if(base[i]<top&&mx<.97&&mx>.12&&(mx-mn)/mx<.42){const q=I[i]*I[i];R+=r*q;G+=g*q;B+=b*q;W+=q}}
+  let wb=[1,1,1];
+  if(W>0&&R&&G&&B){const m=(R+G+B)/3; wb=[R,G,B].map((c,i)=>clamp(Math.pow(m/c*[1.012,1,.992][i],.85),.78,1.38))}
+  return {w,h,A,B:Bb,I,med,wall,gamma,wb,CR:box(dr,w,h,4),CB:box(db,w,h,4)};
+}
+
+function render(id,an,adj){
+  const {width:w,height:h,data:d}=id, g=an.gamma, E=.03, user=Math.pow(2,-adj.b/50);
+  // 亮度倍率表：暗處拉多、亮處（窗戶、燈）幾乎不動
+  const N=1024, gain=new Float32Array(N+1), keep=new Float32Array(N+1), calm=new Float32Array(N+1), soft=new Float32Array(N+1);
+  // 亮度曲線：牆面拉到 0.92 的白，牆面以上慢慢收到 0.975，窗戶和白牆還分得開
+  const T0=new Float32Array(N+1), top=Math.max(.92,an.wall);
+  for(let i=0;i<=N;i++){const B=i/N, x=B/an.wall; T0[i]=x<1?top*x*Math.pow((x+E)/(1+E),g-1):top+(.975-top)*(B-an.wall)/(1-an.wall)}
+  const T1=box(T0,N+1,1,40);
+  for(let i=0;i<=N;i++){const B=Math.max(i/N,.004), mix=clamp((B-.06)/.1,0,1), v=Math.pow(clamp(T0[i]*(1-mix)+T1[i]*mix,1e-4,1),user)/B; const hi=clamp((i/N-.82)/.18,0,1); gain[i]=i?v:gain[0]; const t=clamp((v-1.8)/1.7,0,1); keep[i]=(1-.4*t*t*(3-2*t))*(1-.35*clamp(1-i/N/.12,0,1)*clamp(v-1,0,1))+.25*hi;   // 窗邊壓一點亮度、留住窗外細節
+    soft[i]=clamp(1-i/N/.35,0,1)*clamp((v-1.2)/.8,0,1);   // 暗處的彩色雜訊抹平，只抹顏色不抹細節
+    // 拉越多，顏色收越多：不然木頭會變橘，暗角的雜訊會變紅紅綠綠
+    calm[i]=(1-.1*clamp((v-1)/.6,0,1)-.16*clamp((v-1.6)/.6,0,1))*(1-.5*clamp(1-i/N/.16,0,1)*clamp(v-1,0,1))}
+  const T=adj.t/50*.16, wr=an.wb[0]*(1+T), wg=an.wb[1], wb=an.wb[2]*(1-T), wl=.299*wr+.587*wg+.114*wb;
+  const cr=wr/wl, cg=wg/wl, cb=wb/wl;
+  gain[0]=gain[4]; const sat=1.08+adj.v/50*.3, con=.16+adj.v/50*.22;
+  // 調亮後黑色會發灰，把最暗的地方壓回去
+  let bp=0;{const s=new Float32Array(Math.ceil(an.I.length/3));for(let i=0,k=0;i<an.I.length;i+=3,k++){const B=clamp(an.A[i]*an.I[i]+an.B[i],0,1);s[k]=an.I[i]*gain[B*N|0]}bp=clamp(pct(s,.005)*.5,0,.06)}
+  const bs=1/(1-bp), xi=new Int32Array(w), xf=new Float32Array(w), aw=an.w, ah=an.h;
+  for(let x=0;x<w;x++){const u=clamp((x+.5)*aw/w-.5,0,aw-1.001);xi[x]=u|0;xf[x]=u-xi[x]}
+  for(let y=0,j=0;y<h;y++){
+    const v=clamp((y+.5)*ah/h-.5,0,ah-1.001), y0=v|0, fy=v-y0, o0=y0*aw, o1=o0+aw;
+    for(let x=0;x<w;x++,j+=4){
+      const p=xi[x], fx=xf[x], c00=(1-fx)*(1-fy), c10=fx*(1-fy), c01=(1-fx)*fy, c11=fx*fy;
+      const a=an.A[o0+p]*c00+an.A[o0+p+1]*c10+an.A[o1+p]*c01+an.A[o1+p+1]*c11;
+      const b=an.B[o0+p]*c00+an.B[o0+p+1]*c10+an.B[o1+p]*c01+an.B[o1+p+1]*c11;
+      let r=d[j]/255, gr=d[j+1]/255, bl=d[j+2]/255; const I=.299*r+.587*gr+.114*bl;
+      const B=clamp(a*I+b,0,1), q=B*N|0, G=gain[q]; let z=soft[q]; const own=Math.max(Math.abs(r-I),Math.abs(bl-I));
+      if(z>0||own<.11){
+        const cr0=an.CR[o0+p]*c00+an.CR[o0+p+1]*c10+an.CR[o1+p]*c01+an.CR[o1+p+1]*c11, cb0=an.CB[o0+p]*c00+an.CB[o0+p+1]*c10+an.CB[o1+p]*c01+an.CB[o1+p+1]*c11;
+        z=Math.max(z,.9*clamp((.11-Math.max(own,Math.abs(cr0),Math.abs(cb0)))/.04,0,1));   // 白牆上 JPG 壓縮留下的色塊也抹平
+        const m=z*I/(B+.02), u=(r-I)*(1-z)+m*cr0, t=(bl-I)*(1-z)+m*cb0;
+        r=Math.max(0,I+u); bl=Math.max(0,I+t); gr=Math.max(0,I-(.299*u+.114*t)/.587);
+      }
+      let Y=(B+(I-B)*keep[q])*G;
+      Y=(Y-bp)*bs; if(Y<0)Y=0;
+      if(Y<1)Y+=con*Y*(1-Y)*(2*Y-1);           // 一點點對比
+      const s=I>.004?Math.min(Y/I,7):0;
+      // 很亮的地方（窗外、燈）不校色，免得白色變藍
+      const f=(I>.85?Math.max(0,1-(I-.85)/.13):1)*(1-.75*clamp((B-an.wall-.08)/.25,0,1));   // 靠窗的日光也少校一點，免得變紫
+      let R=r*s*(1+(cr-1)*f), Gg=gr*s*(1+(cg-1)*f), Bl=bl*s*(1+(cb-1)*f);
+      const L=.299*R+.587*Gg+.114*Bl, ch=Math.max(R,Gg,Bl)-Math.min(R,Gg,Bl),
+        S=sat*calm[q]*(1-.65*clamp((L-.5)/.25,0,1)*clamp(1-ch/.16,0,1));   // 接近白的地方把殘留的色偏收掉，牆才會乾淨
+      R=L+(R-L)*S; Gg=L+(Gg-L)*S; Bl=L+(Bl-L)*S;
+      const m=Math.max(R,Gg,Bl);
+      if(m>.9){const k=(.9+.08*(1-Math.exp(-(m-.9)/.07)))/m;   // 最亮只到 250，不死白
+         R*=k;Gg*=k;Bl*=k}
+      d[j]=R*255+.5; d[j+1]=Gg*255+.5; d[j+2]=Bl*255+.5; d[j+3]=255;
+    }
+  }
+  return id;
+}
+
+/* ---------- 轉正 ---------- */
+// 找牆角、門框、窗框這些直線，算照片歪幾度（正數＝要順時針轉）。
+// 廣角會讓兩側直線往外倒，所以用「中間的角度＋左右變化」一起配，只取中間的角度，不動透視
+function tilt(src){
+  const c=toCanvas(src,800), w=c.width, h=c.height, d=c.getContext('2d').getImageData(0,0,w,h).data;
+  let g=new Float32Array(w*h); for(let i=0;i<g.length;i++)g[i]=Math.sqrt((.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2])/255);
+  g=box(g,w,h,1);
+  const S=7, st=.2, M=80, nA=2*M+1, E=Array.from({length:S},()=>new Float32Array(nA)), pts=Array.from({length:S},()=>[]);
+  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+    const i=y*w+x, gx=g[i+1]-g[i-1]+.5*(g[i+1-w]-g[i-1-w]+g[i+1+w]-g[i-1+w]), gy=g[i+w]-g[i-w]+.5*(g[i+w-1]-g[i-w-1]+g[i+w+1]-g[i-w+1]);
+    if(Math.abs(gx)>.05&&Math.abs(gy)<Math.abs(gx)*.4)pts[Math.min(S-1,x*S/w|0)].push(x,y-h/2,clamp(gx,-.25,.25));
+  }
+  for(let k=0;k<S;k++){const P=pts[k];
+    for(let a=0;a<nA;a++){const t=Math.tan((a-M)*st*Math.PI/180), H=new Float32Array(w+h);
+      for(let i=0;i<P.length;i+=3)H[(P[i]-t*P[i+1]+h/2+.5)|0]+=P[i+2];
+      let e=0;for(let i=0;i<H.length;i++){const v=Math.abs(H[i])-h*.012;if(v>0)e+=Math.pow(v,1.5)}
+      E[k][a]=e}
+    const mx=Math.max(...E[k]); if(mx>0)for(let a=0;a<nA;a++)E[k][a]=E[k][a]/mx*Math.min(1,mx/(h*.12));
+  }
+  let best=0,ang=0,sum=0,n=0;
+  for(let q=-8;q<=8.001;q+=.1)for(let k=-8;k<=8;k+=.5){
+    let e=0;for(let j=0;j<S;j++){const f=(q+k*(j-(S-1)/2)/((S-1)/2))/st+M, u=f|0; if(f>=0&&u<nA-1)e+=E[j][u]*(1-f+u)+E[j][u+1]*(f-u)}
+    e*=1-.012*Math.abs(q)-.008*Math.abs(k); sum+=e;n++; if(e>best){best=e;ang=q}}
+  const sure=best/(sum/n+1e-6);
+  // 直線太少、看不準，或本來就很正，就不要亂轉
+  return {ang:best>1.1&&sure>2.2&&Math.abs(ang)>=.3?Math.round(ang*10)/10:0,raw:ang,best,sure};
+}
+// 單純旋轉，再把四邊的空角裁掉；不拉伸、不變形
+function turn(src,deg){
+  if(!deg)return src;
+  const t=deg*Math.PI/180, z=cropBy(src.width,src.height,t), c=document.createElement('canvas');
+  c.width=Math.floor(src.width/z); c.height=Math.floor(src.height/z);
+  const x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.translate(c.width/2,c.height/2); x.rotate(t); x.drawImage(src,-src.width/2,-src.height/2); return c;
+}
+const cropBy=(w,h,t)=>Math.cos(t)+Math.abs(Math.sin(t))*Math.max(w/h,h/w)+.002;
+
+/* ---------- 清除雜物（AI 補圖，在自己的裝置上跑） ---------- */
+// 電腦有顯示卡加速：LaMa，補得最乾淨。手機或沒有加速：MI-GAN，檔案小、比較快
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+const MODELS={
+  lama:{url:'https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx',size:208044816,js:'ort.webgpu.min.js',ep:'webgpu'},
+  migan:{url:'https://huggingface.co/andraniksargsyan/migan/resolve/1538c135034b8cfe7a8472f34d09c8a5a45b17a7/migan_pipeline_v2.onnx',size:28079181,js:'ort.wasm.min.js',ep:'wasm'}};
+let ai=null, aiReady=false, aiNote='';
+const idb=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('photo-ai',1);o.onupgradeneeded=()=>o.result.createObjectStore('m');o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{const t=o.result.transaction('m',mode),q=f(t.objectStore('m'));t.oncomplete=()=>{o.result.close();ok(q.result)};t.onerror=t.onabort=()=>{o.result.close();no(t.error)}}});
+async function getModel(name,note){
+  const m=MODELS[name];
+  try{const b=await idb('readonly',s=>s.get(name));if(b&&b.size===m.size)return await b.arrayBuffer()}catch{}
+  const res=await fetch(m.url); if(!res.ok)throw Error('下載失敗 '+res.status);
+  const rd=res.body.getReader(), out=new Uint8Array(m.size); let n=0;
+  for(;;){const {done,value}=await rd.read(); if(done)break; if(n+value.length>m.size)throw Error('檔案大小不對'); out.set(value,n); n+=value.length; note(`第一次用要下載 AI 檔（${Math.round(m.size/1e6)}MB），已下載 ${Math.floor(n/m.size*100)}%，以後不用再下載。`)}
+  if(n!==m.size)throw Error('下載不完整');
+  try{await idb('readwrite',s=>s.put(new Blob([out]),name))}catch(e){console.warn('沒存到',e)}
+  return out.buffer;
+}
+const WORKER=`let s,name;onmessage=async({data:d})=>{try{
+  if(d.model){name=d.name;importScripts(d.ort+d.js);ort.env.wasm.wasmPaths=d.ort;ort.env.logLevel='error';if(d.ep==='wasm')ort.env.wasm.numThreads=1;
+    s=await ort.InferenceSession.create(new Uint8Array(d.model),{executionProviders:[d.ep]});postMessage({ok:1});return}
+  const N=512*512,L=name==='lama',im=L?new Float32Array(N*3):new Uint8Array(N*3),m=L?new Float32Array(N):new Uint8Array(N),k=L?1/255:1;
+  for(let i=0;i<N;i++){for(let c=0;c<3;c++)im[c*N+i]=d.rgba[i*4+c]*k;m[i]=L?(d.mask[i]?1:0):(d.mask[i]?0:255)}
+  const t=L?'float32':'uint8',o=await s.run({image:new ort.Tensor(t,im,[1,3,512,512]),mask:new ort.Tensor(t,m,[1,1,512,512])}),y=o[s.outputNames[0]].data,q=new Uint8ClampedArray(N*4);
+  for(let i=0;i<N;i++){for(let c=0;c<3;c++)q[i*4+c]=y[c*N+i];q[i*4+3]=255}
+  postMessage({out:q},[q.buffer]);
+}catch(e){postMessage({err:String(e&&e.message||e)})}}`;
+function ask(w,msg,move){return new Promise((ok,no)=>{w.onmessage=e=>e.data.err?no(Error(e.data.err)):ok(e.data);w.onerror=e=>no(Error(e.message||'AI 啟動失敗'));w.postMessage(msg,move||[])})}
+async function boot(name){
+  const m=MODELS[name], buf=await getModel(name,t=>{aiNote=t;aiSay()});
+  aiNote='AI 準備中，大約 1 分鐘。可以先把雜物塗好，準備好會自動清掉。';aiSay();
+  const w=new Worker(URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'})));
+  try{await ask(w,{model:buf,name,ort:ORT,js:m.js,ep:m.ep},[buf])}catch(e){w.terminate();throw e}
+  return w;
+}
+function loadAI(){
+  return ai??=(async()=>{
+    const phone=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>2&&/Mac/.test(navigator.userAgent))||(navigator.deviceMemory||8)<8;
+    let big=false; if(!phone)try{big=!!(await navigator.gpu?.requestAdapter())}catch{}
+    let w; if(big)try{w=await boot('lama')}catch(e){console.warn('LaMa 不能用，改用小的',e)}
+    w??=await boot('migan'); aiReady=true; aiNote=''; return w;
+  })().catch(e=>{ai=null;aiNote='';throw e});
+}
+const aiSay=()=>{if(aiNote&&!ink.hidden)say(aiNote)};
+// 只換掉塗到的地方：切出附近一塊給 AI 補，補好再貼回去，邊緣稍微羽化
+async function makeOp(src,mask){
+  const W=src.width,H=src.height,md=mask.getContext('2d').getImageData(0,0,W,H).data;let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(md[(y*W+x)*4+3]>40){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)return null;
+  const k=Math.max(Math.max(x1-x0,y1-y0)*2.2,Math.min(W,H)*.6), cw=Math.min(W,Math.round(k)), ch=Math.min(H,Math.round(k));
+  const cx=clamp(Math.round((x0+x1-cw)/2),0,W-cw), cy=clamp(Math.round((y0+y1-ch)/2),0,H-ch), N=512;
+  const cut=s=>{const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(s,cx,cy,cw,ch,0,0,N,N);return x.getImageData(0,0,N,N)};
+  const img=cut(src), q=cut(mask).data, a=new Float32Array(N*N); for(let i=0;i<a.length;i++)a[i]=q[i*4+3]>40?1:0;
+  const fat=box(a,N,N,5), m=Uint8Array.from(fat,v=>v>.004?1:0);    // 往外多清一點，免得留下一圈邊
+  const w=await loadAI(), {out}=await ask(w,{rgba:img.data,mask:m});
+  const soft=box(Float32Array.from(m),N,N,2);
+  for(let i=0;i<soft.length;i++)out[i*4+3]=clamp((soft[i]-.2)/.6,0,1)*255;
+  const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(out,N,N),0,0);
+  return {x:cx/W,y:cy/H,cw:cw/W,ch:ch/H,c};
+}
+function applyOp(cv,o){const x=cv.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(o.c,o.x*cv.width,o.y*cv.height,o.cw*cv.width,o.ch*cv.height)}
+
+/* ---------- 照片清單 ---------- */
+let items=[], cur=null, busy=false;
+const zero=it=>({b:0,t:0,v:0,r:it.auto});
+const final=(it,c)=>turn(fixed(c,it.an,it.adj),it.adj.r);
+function toCanvas(img,max){
+  const k=Math.min(1,max/Math.max(img.width,img.height)), c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
+  const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high';
+  x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height); return c;
+}
+function fixed(src,an,adj){
+  const x=src.getContext('2d'), id=render(x.getImageData(0,0,src.width,src.height),an,adj);
+  const c=document.createElement('canvas'); c.width=src.width;c.height=src.height;c.getContext('2d').putImageData(id,0,0); return c;
+}
+const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+const rest=()=>new Promise(r=>setTimeout(r,0));
+
+async function add(files){
+  files=[...files]; if(!files.length||busy)return;
+  lock(true); const bad=[];
+  for(let i=0;i<files.length;i++){
+    const f=files[i]; say(`正在修第 ${i+1} 張，共 ${files.length} 張…`); await rest();
+    try{
+      const img=await createImageBitmap(f,{imageOrientation:'from-image'});
+      const it={file:f,name:(f.name||'照片').replace(/\.[^.]+$/,''),src:toCanvas(img,1600),an:analyse(img),ops:[],w:img.width,h:img.height};
+      it.orig=it.src; it.auto=$('auto').checked?tilt(it.src).ang:0; it.adj=zero(it);
+      img.close(); items.push(it); thumb(it); if(!cur)show(it);
+    }catch(e){console.warn(f.name,e);bad.push(f)}
+  }
+  lock(false);
+  const heic=bad.some(f=>/\.hei[cf]$/i.test(f.name));
+  say(bad.length?`這幾張打不開：${bad.map(f=>f.name).join('、')}`+(heic?'\nHEIC 是 iPhone 的照片格式，電腦瀏覽器看不懂。用 LINE 傳到電腦再存下來，就會變成 JPG。':''):'');
+  layout();
+}
+function layout(){
+  const on=items.length>0; $('work').hidden=!on; $('drop').classList.toggle('small',on);
+  $('drop').querySelector('b').textContent=on?'還有照片？繼續拖進來':'把照片拖到這裡';
+  $('all').textContent=`全部下載（${items.length} 張，壓成一個 ZIP）`;
+  $('all').hidden=$('same').hidden=items.length<2;
+}
+function thumb(it){
+  const small=final(it,toCanvas(it.src,260));
+  if(it.el){it.el.querySelector('canvas').replaceWith(small);return}
+  const el=document.createElement('div'); el.className='th';
+  const a=document.createElement('button'); a.append(small); a.setAttribute('aria-label',it.name); a.title=it.name; a.onclick=()=>show(it);
+  const x=document.createElement('button'); x.className='x'; x.textContent='✕'; x.setAttribute('aria-label','移除 '+it.name);
+  x.onclick=()=>{if(busy)return;const i=items.indexOf(it);items.splice(i,1);el.remove();if(cur===it){cur=null;if(items.length)show(items[Math.min(i,items.length-1)]);else mode(false)}layout()};
+  el.append(a,x); it.el=el; $('list').append(el);
+}
+function show(it){
+  if(busy&&cur)return;
+  if(!$('ink').hidden)clearInk();
+  cur=it; layout();
+  for(const o of items)o.el.firstChild.setAttribute('aria-pressed',o===it);
+  const c=$('before'); c.width=it.orig.width;c.height=it.orig.height;c.getContext('2d').drawImage(it.orig,0,0);
+  for(const k of 'btvr')$(k).value=it.adj[k];
+  $('info').textContent=`${it.name}（${it.w}×${it.h}）`+(it.an.wall>.82&&it.an.med>.6?'：這張本來就夠亮，只稍微修一下。':'')+(it.auto?` 自動${it.auto>0?'順':'逆'}時針轉正 ${Math.abs(it.auto)} 度。`:'');
+  paint();
+}
+function paint(){
+  if(!cur)return; const r=final(cur,cur.src), c=$('after'); c.width=r.width;c.height=r.height;c.getContext('2d').drawImage(r,0,0);
+  for(const k of 'btv')$('o'+k).textContent=(cur.adj[k]>0?'+':'')+cur.adj[k];
+  const a=cur.adj.r; $('or').textContent=a?`${a>0?'順':'逆'}時針 ${Math.abs(a)}°`:'0°'; $('undo').disabled=busy||!cur.ops.length;
+}
+let raf=0;
+for(const k of 'btvr'){
+  $(k).oninput=()=>{if(!cur)return;cur.adj[k]=+$(k).value;cancelAnimationFrame(raf);raf=requestAnimationFrame(paint)};
+  $(k).onchange=()=>cur&&thumb(cur);
+}
+try{$('auto').checked=localStorage.autoTurn==='1'}catch{}
+$('auto').onchange=()=>{try{localStorage.autoTurn=$('auto').checked?'1':'0'}catch{}
+  for(const it of items){it.auto=$('auto').checked?tilt(it.src).ang:0;it.adj.r=it.auto;thumb(it)} if(cur)show(cur)};
+$('split').oninput=e=>$('cmp').style.setProperty('--x',e.target.value+'%');
+$('reset').onclick=()=>{cur.adj=zero(cur);thumb(cur);show(cur)};
+$('same').onclick=async()=>{lock(true);for(const o of items){o.adj={...cur.adj,r:o.adj.r};thumb(o);await rest()}lock(false);say('已經套用到全部照片。')};
+$('clear').onclick=()=>{if(!confirm('要把畫面上的照片都清掉嗎？還沒下載的就要重放。'))return;mode(false);items=[];cur=null;$('list').textContent='';say('');layout()};
+function lock(v){busy=v;for(const k of ['pick','one','all','same','reset','clear','auto','erase','wipe','unink','undo','done'])$(k).disabled=v; if(!v&&cur)$('undo').disabled=!cur.ops.length}
+
+/* ---------- 塗雜物 ---------- */
+let strokes=[], pen=null;
+const ink=$('ink');
+function clearInk(){clearTimeout(timer);strokes=[];pen=null;drawInk()}
+function drawInk(){
+  const a=$('after'); ink.width=a.width;ink.height=a.height; line(ink.getContext('2d'),a.width,a.height);
+}
+function line(x,w,h){
+  x.strokeStyle=x.fillStyle='#ff2d55';x.lineCap=x.lineJoin='round';
+  for(const s of strokes){x.lineWidth=s.r*2*w;x.beginPath();s.p.forEach(([u,v],i)=>i?x.lineTo(u*w,v*h):x.moveTo(u*w,v*h));if(s.p.length<2)x.lineTo(s.p[0][0]*w+.01,s.p[0][1]*h);x.stroke()}
+}
+const at=e=>{const b=ink.getBoundingClientRect();return[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]};
+let timer=0;
+ink.onpointerdown=e=>{if(busy)return;clearTimeout(timer);ink.setPointerCapture(e.pointerId);pen={r:$('s').value/200,p:[at(e)]};strokes.push(pen);drawInk()};
+ink.onpointermove=e=>{if(pen){pen.p.push(at(e));drawInk()}};
+ink.onpointerup=ink.onpointercancel=()=>{if(!pen)return;pen=null;clearTimeout(timer);timer=setTimeout(auto,1000)};   // 停 1 秒沒再塗就自動清
+async function auto(){
+  if(!aiReady){aiSay();try{await loadAI()}catch(e){fail(e);return}}
+  if(!pen&&!busy&&strokes.length&&!ink.hidden)$('wipe').onclick();
+}
+function fail(e){console.error(e);say('AI 沒有準備好，請確認有連網路，再按一次「現在就清除」。')}
+$('s').oninput=()=>$('os').textContent=$('s').value; $('s').oninput();
+function mode(on){$('work').classList.toggle('erasing',on);$('eraser').hidden=ink.hidden=!on;clearInk();say('');if(on&&!aiReady)loadAI().then(()=>{if(!ink.hidden&&!strokes.length)say('AI 準備好了，塗完放開就會自動清掉。')},fail)}
+$('erase').onclick=()=>mode(true); $('done').onclick=()=>mode(false); $('unink').onclick=clearInk;
+function rebuild(it){
+  it.src=it.orig; if(it.ops.length){it.src=toCanvas(it.orig,1e9);for(const o of it.ops)applyOp(it.src,o)}
+  const n=analyse(it.src); it.an={...n,gamma:it.an.gamma,wb:it.an.wb,med:it.an.med,wall:it.an.wall}; thumb(it); paint();
+}
+$('undo').onclick=()=>{cur.ops.pop();rebuild(cur);clearInk()};
+$('wipe').onclick=async()=>{
+  if(!strokes.length){say('先在照片上把雜物塗滿，再按清除。');return}
+  clearTimeout(timer);
+  if(!aiReady){auto();return}
+  lock(true);say('正在清除，大約 10 秒…');await rest();
+  try{
+    // 畫面上的位置換回還沒旋轉的照片
+    const S=cur.src,a=$('after'),t=cur.adj.r*Math.PI/180,k=document.createElement('canvas');k.width=S.width;k.height=S.height;
+    const x=k.getContext('2d',{willReadFrequently:true});x.translate(S.width/2,S.height/2);x.rotate(-t);x.translate(-a.width/2,-a.height/2);line(x,a.width,a.height);
+    const op=await makeOp(S,k);
+    if(op){cur.ops.push(op);rebuild(cur);clearInk();say('清掉了。還有剩的就再塗一次；想還原按「上一步」。')}
+  }catch(e){console.error(e);say('清除失敗，再試一次。')}
+  lock(false);
+};
+
+/* ---------- 下載 ---------- */
+async function full(it){
+  const img=await createImageBitmap(it.file,{imageOrientation:'from-image'}), src=toCanvas(img,1e9); img.close();
+  for(const o of it.ops)applyOp(src,o);
+  const blob=await new Promise(r=>final(it,src).toBlob(r,'image/jpeg',.94));
+  if(!blob)throw Error('輸出失敗'); return blob;
+}
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+$('one').onclick=async()=>{
+  lock(true);say('正在輸出原尺寸…');await rest();
+  try{save(await full(cur),cur.name+'_調亮.jpg');say('下載好了，在「下載」資料夾。')}
+  catch(e){console.error(e);say('這張輸出失敗，可能是照片太大。關掉其他分頁再試一次。')}
+  lock(false);
+};
+const crcT=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n});
+const crc=u=>{let c=~0;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return ~c>>>0};
+async function zip(files){
+  const parts=[],dir=[];let off=0,dl=0;
+  const D=new Date(), tm=D.getHours()<<11|D.getMinutes()<<5|D.getSeconds()>>1, dt=(D.getFullYear()-1980)<<9|(D.getMonth()+1)<<5|D.getDate();
+  for(const {name,blob} of files){
+    const n=new TextEncoder().encode(name), c=crc(new Uint8Array(await blob.arrayBuffer())), h=new DataView(new ArrayBuffer(30)), e=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true); e.setUint32(0,0x02014b50,true); e.setUint16(4,20,true);
+    for(const [v,o] of [[h,4],[e,6]]){v.setUint16(o,20,true);v.setUint16(o+2,0x800,true);v.setUint16(o+6,tm,true);v.setUint16(o+8,dt,true);v.setUint32(o+10,c,true);v.setUint32(o+14,blob.size,true);v.setUint32(o+18,blob.size,true);v.setUint16(o+22,n.length,true)}
+    e.setUint32(42,off,true); parts.push(h,n,blob); dir.push(e,n); off+=30+n.length+blob.size; dl+=46+n.length;
+  }
+  const z=new DataView(new ArrayBuffer(22)); z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,dl,true);z.setUint32(16,off,true);
+  return new Blob([...parts,...dir,z],{type:'application/zip'});
+}
+$('all').onclick=async()=>{
+  lock(true); const out=[],bad=[],used=new Set();
+  for(let i=0;i<items.length;i++){
+    say(`正在輸出第 ${i+1} 張，共 ${items.length} 張…`);await rest();
+    let n=items[i].name+'_調亮',k=2,m=n;while(used.has(m))m=n+'_'+k++;used.add(m);
+    try{out.push({name:m+'.jpg',blob:await full(items[i])})}catch(e){console.error(e);bad.push(items[i].name)}
+  }
+  if(out.length)save(await zip(out),'照片調亮.zip');
+  say((out.length?`${out.length} 張下載好了，在「下載」資料夾的「照片調亮.zip」，點兩下就能打開。`:'')+(bad.length?`\n這幾張輸出失敗：${bad.join('、')}`:''));
+  lock(false);
+};
+
+/* ---------- 放照片 ---------- */
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=e=>{add(e.target.files);e.target.value=''};
+let deep=0;
+addEventListener('dragenter',e=>{e.preventDefault();deep++;document.body.classList.add('over')});
+addEventListener('dragleave',()=>{if(--deep<=0){deep=0;document.body.classList.remove('over')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();deep=0;document.body.classList.remove('over');add(e.dataTransfer.files)});
+addEventListener('paste',e=>add(e.clipboardData.files));
+</script>
+</body>
+</html>
